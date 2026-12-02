@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#FF6600">
+  <title>ROCKETA CONTROL</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: #111;
+      font-family: Arial, sans-serif;
+      color: #fff;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      padding: 38px 28px;
+      background: #1c1c1c;
+      border-radius: 18px;
+      border: 1px solid #333;
+      text-align: center;
+    }
+    .logo {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+    .logo span { color: #FF6600; }
+    .subtitle {
+      color: #aaa;
+      margin: 10px 0 30px;
+      font-size: 14px;
+    }
+    h2 { font-size: 21px; margin-bottom: 22px; }
+    input {
+      width: 100%;
+      padding: 15px;
+      margin: 8px 0;
+      border: 1px solid #444;
+      border-radius: 9px;
+      background: #292929;
+      color: white;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus { border-color: #FF6600; }
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 15px;
+      border: 0;
+      border-radius: 9px;
+      background: #FF6600;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; }
+    .secondary {
+      background: transparent;
+      color: #FF6600;
+      margin-top: 8px;
+    }
+    #message {
+      min-height: 22px;
+      margin-top: 16px;
+      color: #ff9b70;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .footer {
+      margin-top: 28px;
+      color: #777;
+      font-size: 11px;
+    }
+  </style>
+
+<style id="rocketa-dashboard-design">
+.dashboard {
+  width: min(1100px, 94%);
+  margin: 25px auto;
+  color: #fff;
+}
+.dashboard-header {
+  background: #171717;
+  border: 1px solid #333;
+  border-left: 5px solid #FF6600;
+  border-radius: 14px;
+  padding: 24px;
+  margin-bottom: 22px;
+}
+.dashboard-header h2 {
+  color: #FF6600;
+  margin: 0 0 10px;
+  font-size: 25px;
+  font-weight: 900;
+}
+.dashboard-header p {
+  color: #ccc;
+  margin: 7px 0;
+}
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin: 20px 0;
+}
+.dashboard-item {
+  min-height: 78px;
+  padding: 16px;
+  border: 1px solid #383838;
+  border-radius: 12px;
+  background: #1b1b1b;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: .2s ease;
+}
+.dashboard-item:hover,
+.dashboard-item:focus {
+  background: #292018;
+  border-color: #FF6600;
+  color: #FF6600;
+  transform: translateY(-2px);
+}
+#dashboardContent {
+  background: #171717;
+  border: 1px solid #333;
+  border-radius: 14px;
+  padding: 22px;
+  min-height: 130px;
+  margin: 20px 0;
+}
+#dashboardContent h3 {
+  color: #FF6600;
+  margin-top: 0;
+}
+#dashboardContent p {
+  color: #ccc;
+}
+.dashboard #logoutButton {
+  background: #FF6600;
+  color: #fff;
+  border: 0;
+  border-radius: 9px;
+  padding: 13px 24px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.dashboard #logoutButton:hover {
+  background: #e65c00;
+}
+@media (min-width: 700px) {
+  .dashboard-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 420px) {
+  .dashboard {
+    width: 94%;
+    margin: 14px auto;
+  }
+  .dashboard-header {
+    padding: 18px;
+  }
+  .dashboard-header h2 {
+    font-size: 21px;
+  }
+  .dashboard-item {
+    min-height: 72px;
+    padding: 12px;
+    font-size: 13px;
+  }
+  #dashboardContent {
+    padding: 17px;
+  }
+}
+</style>
+
+</head>
+<body>
+  <main class="login-card">
+    <div class="logo">ROCKETA <span>CONTROL</span></div>
+    <div class="subtitle">Աշխատակիցների և գործընկերների կառավարման համակարգ</div>
+
+    <section id="loginSection">
+      <h2>Մուտք համակարգ</h2>
+      <form id="loginForm">
+        <input id="email" type="email" placeholder="Էլեկտրոնային հասցե" required>
+        <input id="password" type="password" placeholder="Գաղտնաբառ" required>
+        <button id="loginButton" type="submit">ՄՈՒՏՔ ԳՈՐԾԵԼ</button>
+      </form>
+      <button class="secondary" id="resetButton" type="button">
+        Մոռացել եմ գաղտնաբառը
+      </button>
+    </section>
+
+    <section id="userSection" hidden>
+      <h2>Մուտքը հաջող է</h2>
+      <p id="userEmail"></p>
+      <p>ROCKETA CONTROL համակարգ</p>
+      <button id="logoutButton" type="button">ԴՈՒՐՍ ԳԱԼ</button>
+    </section>
+
+    <div id="message"></div>
+    <div id="publicApplications"></div>
+    <div class="footer">ROCKETA DELIVERY © 2026</div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config-emulator.js"></script>
+
+  <script>
+    const app = firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    // Առանձին Auth հավելված՝ առաքիչների հաշիվների փորձարկման համար։
+    const courierAuthApp = firebase.initializeApp(firebaseConfig, 'courierAccountCreator');
+    const courierAuth = courierAuthApp.auth();
+    courierAuth.useEmulator('https://' + location.hostname + ':443');
+    window.ROCKETA_COURIER_AUTH = courierAuth;
+    window.addEventListener('load', async () => {
+      const status = document.createElement('div');
+      status.style.cssText = 'margin:16px;padding:12px;background:#fff3cd;color:#222;border-radius:8px;';
+      status.textContent = 'Ստուգվում է առաքիչների Auth կապը...';
+      document.body.prepend(status);
+      try {
+        await new Promise((resolve, reject) => {
+      const unsubscribe = courierAuth.onAuthStateChanged(
+        () => { unsubscribe(); resolve(); },
+        error => { unsubscribe(); reject(error); }
+      );
+    });
+        status.textContent = 'Auth կապը հասանելի է։ Առաքիչների հաշիվների թեստային համակարգը պատրաստ է։';
+        status.style.background = '#d1e7dd';
+      } catch (error) {
+        status.textContent = 'Auth կապի սխալ՝ ' + (error.code || error.message);
+        status.style.background = '#f8d7da';
+      }
+    });
+
+
+    // Միայն տեղային փորձարկման համար։
+    const firestoreHost = location.hostname.replace(/^(5000|5001)-/, '8080-');
+    firebase.firestore().settings({
+      host: firestoreHost + ':443',
+      ssl: true,
+      experimentalForceLongPolling: true
+    });
+
+    const testAdmin = {
+      uid: 'pTMMVwQ5oGWtWcCFW6oTSBDrDch2',
+      email: 'emulator-admin@rocketa.test'
+    };
+    Object.defineProperty(auth, 'currentUser', {
+      configurable: true,
+      get: () => testAdmin
+    });
+    auth.onAuthStateChanged = callback => {
+      setTimeout(() => callback(testAdmin), 0);
+      return () => {};
+    };
+    auth.signOut = async () => {};
+
+    const loginSection = document.getElementById('loginSection');
+    const userSection = document.getElementById('userSection');
+    const message = document.getElementById('message');
+    const loginButton = document.getElementById('loginButton');
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      message.textContent = '';
+      loginButton.disabled = true;
+      loginButton.textContent = 'ՄՈՒՏՔ...';
+
+      try {
+        await auth.signInWithEmailAndPassword(
+          document.getElementById('email').value.trim(),
+          document.getElementById('password').value
+        );
+      } catch (error) {
+        const errors = {
+          'auth/invalid-credential': 'Էլ․ հասցեն կամ գաղտնաբառը սխալ է։',
+          'auth/invalid-email': 'Էլեկտրոնային հասցեն սխալ է։',
+          'auth/too-many-requests': 'Շատ փորձեր են կատարվել։ Փորձիր ավելի ուշ։',
+          'auth/network-request-failed': 'Ստուգիր ինտերնետ կապը։'
+        };
+        message.textContent = errors[error.code] || 'Մուտքը չհաջողվեց։ Փորձիր կրկին։';
+      } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = 'ՄՈՒՏՔ ԳՈՐԾԵԼ';
+      }
+    });
+
+    document.getElementById('resetButton').addEventListener('click', async () => {
+      const email = document.getElementById('email').value.trim();
+      if (!email) {
+        message.textContent = 'Նախ լրացրու էլեկտրոնային հասցեն։';
+        return;
+      }
+      try {
+        await auth.sendPasswordResetEmail(email);
+        message.textContent = 'Գաղտնաբառի վերականգնման նամակն ուղարկվել է։';
+      } catch (error) {
+        message.textContent = 'Չհաջողվեց ուղարկել նամակը։ Ստուգիր հասցեն։';
+      }
+    });
+
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        loginSection.hidden = true;
+        userSection.hidden = false;
+        document.getElementById('userEmail').textContent = user.email;
+        message.textContent = '';
+      } else {
+        loginSection.hidden = false;
+        userSection.hidden = true;
+      }
+    });
+
+    document.getElementById('logoutButton').addEventListener('click', () => {
+      auth.signOut();
+    });
+  </script>
+  <script src="public-applications.js"></script>
+  <script src="points.js?v=absence-notification-1"></script>
+  <script src="dashboard.js"></script>
+  <script src="partners.js"></script>
+  <script src="employees.js"></script>
+  <script src="couriers.js?v=login-creation1"></script>
+  <script src="schedule.js"></script>
+  <script src="lateness.js?v=lateness-notification-2"></script>
+  <script src="absence.js"></script>
+  <script src="applications.js"></script>
+</body>
+</html>

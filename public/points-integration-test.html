@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROCKETA — Միավորների փորձարկում</title>
+<style>
+body{font-family:Arial;background:#171717;color:#fff;padding:18px;max-width:750px;margin:auto}
+h2{color:#ff6600}button{background:#ff6600;color:white;border:0;padding:12px 18px;border-radius:8px;font-size:16px}
+#results{white-space:pre-wrap;line-height:1.7;margin-top:18px}
+.note{color:#bbb}
+</style>
+</head>
+<body>
+<h2>ROCKETA CONTROL — Միավորների փորձարկում</h2>
+<p class="note">Միացված է միայն demo-rocketa-test Firestore Emulator-ը։</p>
+<button id="run">Սկսել բոլոր փորձարկումները</button>
+<div id="results">Սպասում է մեկնարկին։</div>
+
+<script>
+window.addEventListener('error', function(e) {
+  const el = document.getElementById('results');
+  if (el) el.textContent += '\nJS ՍԽԱԼ: ' + (e.message || 'unknown');
+});
+window.addEventListener('unhandledrejection', function(e) {
+  const el = document.getElementById('results');
+  if (el) el.textContent += '\nASYNC ՍԽԱԼ: ' + (e.reason?.message || e.reason || 'unknown');
+});
+document.getElementById('run').addEventListener('click', function() {
+  document.getElementById('results').textContent += '\nԿոճակի սեղմումը հասավ էջին։';
+}, true);
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({projectId:'demo-rocketa-test',appId:'1:123456789:web:test'});
+const db=firebase.firestore();
+const emulatorHost=location.hostname.replace(/^5000-/,'8080-');
+db.settings({host:emulatorHost+':443',ssl:true,experimentalForceLongPolling:true});
+// Միայն փորձարկման համար․ Auth պետք չէ, ադմինի UID-ը կլինի null։
+firebase.auth = function() {
+  return { currentUser: null };
+};
+
+</script>
+<script src="points.js?v=rewardtest1"></script>
+<script>
+const output=document.getElementById('results');
+function log(s){output.textContent+=s+'\n'}
+window.__rocketaTestLog = log;
+function assert(ok,label){log((ok?'✅ ':'❌ ')+label);if(!ok)throw new Error(label)}
+const originalQueue = window.queueMonitoringNotification;
+window.queueMonitoringNotification = async function(...args) {
+  log('Ծանուցման ֆունկցիան սկսվեց...');
+  const result = await originalQueue(...args);
+  log('Ծանուցման ֆունկցիան ավարտվեց։');
+  return result;
+};
+
+async function run(){
+ const runId = Date.now().toString();
+ // Հին փորձնական գրառումները չենք ջնջում․ օգտագործում ենք առանձին test ID-ներ։
+
+ const button=document.getElementById('run');
+ button.disabled=true;
+ output.textContent='Փորձարկումները սկսվում են...\n';
+ try{
+  await db.collection('couriers').doc(`test_late_courier_${runId}`).set({
+   name:'Փորձնական',surname:'Ուշացում',points:51
+  });
+  await db.collection('lateness').doc(`test_late_001_${runId}`).set({
+   courierId:`test_late_courier_${runId}`,status:'pending',minutes:10
+  });
+  await db.collection('couriers').doc(`test_absence_courier_${runId}`).set({
+   name:'Փորձնական',surname:'Բացակայություն',points:54
+  });
+  await db.collection('absences').doc(`test_absence_001_${runId}`).set({
+   courierId:`test_absence_courier_${runId}`,status:'pending'
+  });
+  await db.collection('couriers').doc(`test_manual_courier_${runId}`).set({
+   name:'Փորձնական',surname:'Միավորներ',points:110
+  });
+  log('Փորձնական տվյալները պատրաստ են։');
+
+  log('Առանձին Firestore գործարքի ստուգումը սկսվեց...');
+  await Promise.race([
+    db.runTransaction(async tx => {
+      const ref = db.collection('couriers').doc(`test_late_courier_${runId}`);
+      const snap = await tx.get(ref);
+      tx.update(ref, {points: snap.data().points});
+    }),
+    new Promise((_, reject) => setTimeout(
+      () => reject(new Error('Առանձին Firestore գործարքը նույնպես կախվեց')),
+      15000
+    ))
+  ]);
+  log('✅ Առանձին Firestore գործարքն ավարտվեց։');
+
+  log('Առանձին transaction.set ստուգումը սկսվեց...');
+  await Promise.race([
+    db.runTransaction(async tx => {
+      log('Առանձին transaction.set կանչից առաջ։');
+      tx.set(db.collection('notifications').doc('test_set_probe'), {
+        type: 'test',
+        title: 'Փորձնական ծանուցում',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      log('Առանձին transaction.set կանչից հետո։');
+    }),
+    new Promise((_, reject) => setTimeout(
+      () => reject(new Error('Առանձին transaction.set-ը 15 վայրկյանում չավարտվեց')),
+      15000
+    ))
+  ]);
+  log('Առանձին transaction.set գործարքն ավարտվեց։');
+
+  log('Ուշացման հաստատումը սկսվեց...');
+  const late1=await Promise.race([window.approveLatenessWithPoints(`test_late_001_${runId}`),new Promise((_,reject)=>setTimeout(()=>reject(new Error('15 վայրկյանում գործարքը չավարտվեց')),15000))]);
+  log('Ուշացման գործարքն ավարտվեց։');
+  const lateCourier=(await db.collection('couriers').doc(`test_late_courier_${runId}`).get()).data();
+  log('Ախտորոշում late1՝ '+JSON.stringify(late1));
+  log('Ախտորոշում points՝ '+JSON.stringify(lateCourier.points)+'; type='+typeof lateCourier.points);
+
+  assert(late1.applied===true && lateCourier.points===49,'Ուշացում․ 51-ից նվազեցվեց 2 միավոր՝ 49');
+  const late2=await window.approveLatenessWithPoints(`test_late_001_${runId}`);
+  assert(late2.alreadyApproved===true,'Կրկնակի հաստատումը միավորները երկրորդ անգամ չնվազեցրեց');
+
+  const lateNotice=await db.collection('notifications').doc(`low_points_test_late_courier_${runId}_lateness_test_late_001_${runId}`).get();
+  assert(lateNotice.exists,'50-ից ցածր իջնելուց ստեղծվեց վերահսկողության ծանուցում');
+
+  const absence1=await window.approveUnexcusedAbsenceWithPoints(`test_absence_001_${runId}`);
+  const absenceDoc=(await db.collection('absences').doc(`test_absence_001_${runId}`).get()).data();
+  const absenceCourier=(await db.collection('couriers').doc(`test_absence_courier_${runId}`).get()).data();
+  assert(absence1.applied===true && absenceCourier.points===39,'Բացակայություն․ 54-ից նվազեցվեց 15 միավոր՝ 39');
+  assert(absenceDoc.fine===5000 && absenceDoc.blockDurationHours===72,'Սահմանվեց 5000 դրամ տուգանք և 72 ժամ արգելափակում');
+  const duration=absenceDoc.blockEndAt.toDate()-absenceDoc.blockApprovalAt.toDate();
+  assert(duration===72*60*60*1000,'Արգելափակման տևողությունը ճիշտ 72 ժամ է');
+  const absenceNotice=await db.collection('notifications').doc(`low_points_test_absence_courier_${runId}_absence_test_absence_001_${runId}`).get();
+  assert(absenceNotice.exists,'Բացակայությունից հետո ստեղծվեց վերահսկողության ծանուցում');
+
+  const manual1=await window.applyCourierPointChange({
+   courierId:`test_manual_courier_${runId}`,source:'test',recordId:`manual_${runId}`,
+   delta:30,reason:'Փորձնական դրական միավոր'
+  });
+  const manualCourier=(await db.collection('couriers').doc(`test_manual_courier_${runId}`).get()).data();
+ log('Ախտորոշում manual1՝ '+JSON.stringify(manual1));
+ log('Ախտորոշում manual points՝ '+JSON.stringify(manualCourier.points));
+  assert(manual1.applied===true && manualCourier.points===120,'Դրական միավորները չեն անցնում առավելագույն 120 սահմանը');
+  const manual2=await window.applyCourierPointChange({
+   courierId:`test_manual_courier_${runId}`,source:'test',recordId:`manual_${runId}`,
+   delta:30,reason:'Կրկնակի փորձ'
+  });
+  assert(manual2.duplicate===true,'Նույն միավորային գործողությունը երկրորդ անգամ չի կիրառվում');
+
+
+  await db.collection('couriers').doc(`test_clean_month_${runId}`).set({
+    name:'Փորձնական', surname:'Մաքուր ամիս', points:100
+  });
+  const cleanMonth = await window.awardCourierReward({
+    courierId:`test_clean_month_${runId}`,
+    rewardType:'cleanMonth',
+    month:'2026-11',
+    confirmedNoViolations:true
+  });
+  const cleanCourier = (await db.collection('couriers').doc(`test_clean_month_${runId}`).get()).data();
+  assert(cleanMonth.applied === true && cleanCourier.points === 110,
+    'Մեկ ամիս առանց խախտումների՝ +10 միավոր');
+  const cleanDuplicate = await window.awardCourierReward({
+    courierId:`test_clean_month_${runId}`,
+    rewardType:'cleanMonth',
+    month:'2026-11',
+    confirmedNoViolations:true
+  });
+  assert(cleanDuplicate.duplicate === true,
+    'Նույն ամսվա խրախուսումը երկրորդ անգամ չի կիրառվում');
+
+  await db.collection('couriers').doc(`test_performance_${runId}`).set({
+    name:'Փորձնական', surname:'Կատարողական', points:100
+  });
+  const performance = await window.awardCourierReward({
+    courierId:`test_performance_${runId}`,
+    rewardType:'highPerformance',
+    recordId:`performance_${runId}`
+  });
+  const performanceCourier = (await db.collection('couriers').doc(`test_performance_${runId}`).get()).data();
+  assert(performance.applied === true && performanceCourier.points === 105,
+    'Բարձր կատարողական՝ +5 միավոր');
+
+  await db.collection('couriers').doc(`test_timely_${runId}`).set({
+    name:'Փորձնական', surname:'Ժամանակին', points:100
+  });
+  const timely = await window.awardCourierReward({
+    courierId:`test_timely_${runId}`,
+    rewardType:'timelyObligations',
+    recordId:`timely_${runId}`
+  });
+  const timelyCourier = (await db.collection('couriers').doc(`test_timely_${runId}`).get()).data();
+  assert(timely.applied === true && timelyCourier.points === 103,
+    'Պարտավորությունների ժամանակին կատարում՝ +3 միավոր');
+
+  log('\nԱՎԱՐՏ․ բոլոր ստուգումները հաջողությամբ անցան։');
+ }catch(e){
+  log('\nՍԽԱԼ․ '+(e.message||e));
+  console.error(e);
+ }finally{
+  button.disabled=false;
+ }
+}
+document.getElementById('run').addEventListener('click',run);
+</script>
+</body>
+</html>

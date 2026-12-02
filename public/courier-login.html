@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROCKETA DELIVERY — Առաքիչի անձնական բաժին</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #101820;
+      color: #fff;
+      font-family: Arial, sans-serif;
+    }
+    .container { max-width: 760px; margin: 30px auto; }
+    .card {
+      background: #1b2732;
+      border: 1px solid #34424e;
+      border-radius: 15px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    .logo { color: #ff6600; font-size: 22px; font-weight: 900; }
+    h1, h2 { margin-top: 0; }
+    h2 { font-size: 19px; }
+    input, button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 9px;
+      font-size: 15px;
+    }
+    input { background: #111820; color: white; border: 1px solid #465563; }
+    button {
+      background: #ff6600;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; }
+    .secondary { background: #34424e; }
+    .muted { color: #aab6c0; font-size: 13px; }
+    .points { color: #ff8a36; font-size: 38px; font-weight: bold; }
+    .item {
+      border-top: 1px solid #34424e;
+      padding: 13px 0;
+      overflow-wrap: anywhere;
+    }
+    .item:first-child { border-top: 0; }
+    .status { color: #ffb36b; }
+    #message { margin-top: 14px; color: #ffb18a; white-space: pre-line; }
+    #dashboard { display: none; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media(max-width: 520px) {
+      body { padding: 12px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="card">
+      <div class="logo">ROCKETA DELIVERY</div>
+      <p class="muted">Առաքիչի անձնական բաժին</p>
+
+      <form id="loginForm">
+        <h2>Մուտք գործել</h2>
+        <input id="username" type="text" placeholder="Մուտքանուն" autocomplete="username" required>
+        <input id="password" type="password" placeholder="Գաղտնաբառ" autocomplete="current-password" required>
+        <button id="loginButton" type="submit">ՄՈՒՏՔ ԳՈՐԾԵԼ</button>
+      </form>
+      <div id="message" role="alert"></div>
+    </div>
+
+    <section id="dashboard">
+      <div class="card">
+        <h1 id="courierName">Առաքիչ</h1>
+        <div class="muted" id="courierInfo"></div>
+        <div style="margin-top:20px">Իմ միավորները</div>
+        <div class="points" id="pointsValue">—</div>
+        <div class="muted" id="pointsStatus"></div>
+        <div id="blockNotice"></div>
+        <button id="refreshButton" class="secondary">ԹԱՐՄԱՑՆԵԼ ՏՎՅԱԼՆԵՐԸ</button>
+        <button id="logoutButton" class="secondary">ԴՈՒՐՍ ԳԱԼ</button>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Իմ խախտումները</h2>
+          <div id="violations"></div>
+        </div>
+        <div class="card">
+          <h2>Միավորների պատմություն</h2>
+          <div id="pointHistory"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Ծանուցումներ</h2>
+        <div id="notifications"></div>
+      </div>
+    </section>
+    <div class="muted" style="text-align:center;margin-top:20px">
+      ROCKETA DELIVERY © 2026 · Փորձնական միջավայր
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config-emulator.js"></script>
+  <script>
+    const app = firebase.initializeApp(firebaseConfig);
+    const auth = app.auth();
+    const db = app.firestore();
+
+    auth.useEmulator('https://' + location.hostname + ':443');
+
+    const firestoreHost = location.hostname.replace(/^(5000|5001)-/, '8080-');
+    db.settings({
+      host: firestoreHost + ':443',
+      ssl: true,
+      experimentalForceLongPolling: true
+    });
+
+    const $ = id => document.getElementById(id);
+
+    function showMessage(text, success = false) {
+      $('message').textContent = text;
+      $('message').style.color = success ? '#8ee0a1' : '#ffb18a';
+    }
+
+    function addItem(parent, title, details) {
+      const item = document.createElement('div');
+      item.className = 'item';
+
+      const heading = document.createElement('strong');
+      heading.textContent = title || 'Տեղեկություն';
+      item.appendChild(heading);
+
+      const body = document.createElement('div');
+      body.className = 'muted';
+      body.style.marginTop = '6px';
+      body.textContent = details || '';
+      item.appendChild(body);
+
+      parent.appendChild(item);
+    }
+
+    function dateText(value) {
+      if (!value) return 'Ամսաթիվը նշված չէ';
+      const date = value.toDate ? value.toDate() : new Date(value);
+      return isNaN(date.getTime()) ? '' : date.toLocaleString('hy-AM');
+    }
+
+    function emptyText(parent, text) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = text;
+      parent.appendChild(p);
+    }
+
+    async function loadDashboard(user) {
+      showMessage('Բեռնվում են անձնական տվյալները...');
+      $('loginForm').style.display = 'none';
+
+      try {
+        const courierSnapshot = await db.collection('couriers')
+          .where('authUid', '==', user.uid)
+          .limit(1)
+          .get();
+
+        if (courierSnapshot.empty) {
+          $('loginForm').style.display = 'block';
+          throw new Error('Այս մուտքանունին համապատասխան առաքիչի տվյալներ չգտնվեցին։ Դիմիր ադմինիստրատորին։');
+        }
+
+        const courierDoc = courierSnapshot.docs[0];
+        const courier = courierDoc.data();
+        const courierId = courierDoc.id;
+
+        $('courierName').textContent =
+          ((courier.name || '') + ' ' + (courier.surname || '')).trim() || 'Առաքիչ';
+
+        $('courierInfo').textContent =
+          'Հեռախոս՝ ' + (courier.phone || '—') +
+          ' · Տրանսպորտ՝ ' + (courier.transport || '—') +
+          ' · Կարգավիճակ՝ ' + (courier.status || '—');
+
+        $('pointsValue').textContent =
+          Number.isFinite(Number(courier.points)) ? courier.points : 0;
+        $('pointsStatus').textContent = 'Միավորների կարգավիճակ՝ ' + (courier.pointsStatus || 'սովորական');
+
+        const [latenessSnap, absenceSnap, historySnap, notificationSnap] =
+          await Promise.all([
+            db.collection('lateness').where('courierId', '==', courierId).get(),
+            db.collection('absences').where('courierId', '==', courierId).get(),
+            db.collection('courierPointHistory').where('courierId', '==', courierId).get(),
+            db.collection('notifications').where('courierId', '==', courierId).get()
+          ]);
+
+        const violations = $('violations');
+        violations.replaceChildren();
+
+        const allViolations = [
+          ...latenessSnap.docs.map(d => ({...d.data(), kind: 'Ուշացում'})),
+          ...absenceSnap.docs.map(d => ({...d.data(), kind: 'Բացակայություն'}))
+        ].sort((a, b) => {
+          const da = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
+          const dbb = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
+          return dbb - da;
+        });
+
+        if (!allViolations.length) {
+          emptyText(violations, 'Խախտումների գրանցումներ չկան։');
+        } else {
+          allViolations.forEach(v => {
+            const details = [
+              'Ամսաթիվ՝ ' + (v.date || dateText(v.createdAt)),
+              'Կարգավիճակ՝ ' + (v.status || '—'),
+              v.minutes != null ? 'Ուշացում՝ ' + v.minutes + ' րոպե' : '',
+              v.fine != null ? 'Տուգանք՝ ' + v.fine + ' դրամ' : '',
+              v.reason || v.comment || ''
+            ].filter(Boolean).join(' · ');
+            addItem(violations, v.kind, details);
+          });
+        }
+
+        const history = $('pointHistory');
+        history.replaceChildren();
+        const historyItems = historySnap.docs.map(d => d.data())
+          .sort((a, b) => {
+            const da = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
+            const dbb = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
+            return dbb - da;
+          });
+
+        if (!historyItems.length) {
+          emptyText(history, 'Միավորների փոփոխություններ դեռ չկան։');
+        } else {
+          historyItems.slice(0, 30).forEach(h => {
+            const change = Number(h.change || 0);
+            const sign = change > 0 ? '+' : '';
+            addItem(history, sign + change + ' միավոր', (h.reason || h.source || '') + ' · ' + dateText(h.createdAt));
+          });
+        }
+
+        const notifications = $('notifications');
+        notifications.replaceChildren();
+        const notificationItems = notificationSnap.docs
+          .map(d => d.data())
+          .filter(n => n.audience !== 'admin')
+          .sort((a, b) => {
+            const da = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
+            const dbb = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
+            return dbb - da;
+          });
+
+        if (!notificationItems.length) {
+          emptyText(notifications, 'Ծանուցումներ դեռ չկան։');
+        } else {
+          notificationItems.forEach(n => {
+            addItem(
+              notifications,
+              (n.title || 'Ծանուցում') + (n.status === 'unread' ? ' · Նոր' : ''),
+              (n.message || '') + ' · ' + dateText(n.createdAt)
+            );
+          });
+        }
+
+        const activeBlock = absenceSnap.docs
+          .map(d => d.data())
+          .find(a => a.status === 'unexcused' &&
+            a.blockEndAt?.toDate &&
+            a.blockEndAt.toDate().getTime() > Date.now());
+
+        $('blockNotice').textContent = activeBlock
+          ? 'Գործող արգելափակում մինչև՝ ' + dateText(activeBlock.blockEndAt)
+          : '';
+
+        $('dashboard').style.display = 'block';
+        showMessage('', true);
+      } catch (error) {
+        console.error(error);
+        showMessage(error.message || 'Չհաջողվեց բեռնել անձնական տվյալները։');
+        if (!$('dashboard').style.display || $('dashboard').style.display === 'none') {
+          $('loginForm').style.display = 'block';
+        }
+      }
+    }
+
+    $('loginForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = $('loginButton');
+      button.disabled = true;
+      button.textContent = 'ՄՈՒՏՔ...';
+      showMessage('');
+
+      const username = $('username').value.trim();
+      const password = $('password').value;
+      const email = username.includes('@') ? username : username + '@rocketa.test';
+
+      try {
+        const credential = await auth.signInWithEmailAndPassword(email, password);
+        await loadDashboard(credential.user);
+      } catch (error) {
+        console.error(error);
+        $('loginForm').style.display = 'block';
+        showMessage(error.message && error.message.includes('առաքիչի տվյալներ')
+          ? error.message
+          : error.code === 'auth/invalid-credential'
+            ? 'Մուտքանունը կամ գաղտնաբառը սխալ է։'
+            : 'Մուտքը կամ տվյալների բեռնումը չհաջողվեց։');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'ՄՈՒՏՔ ԳՈՐԾԵԼ';
+      }
+    });
+
+    $('refreshButton').addEventListener('click', () => {
+      if (auth.currentUser) loadDashboard(auth.currentUser);
+    });
+
+    $('logoutButton').addEventListener('click', async () => {
+      await auth.signOut();
+      $('dashboard').style.display = 'none';
+      $('loginForm').style.display = 'block';
+      $('loginForm').reset();
+      showMessage('Դուրս եկար անձնական բաժնից։', true);
+    });
+  </script>
+</body>
+</html>

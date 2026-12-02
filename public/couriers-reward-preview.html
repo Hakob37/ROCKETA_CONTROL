@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROCKETA CONTROL — Խրախուսման նախադիտում</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#111820;color:#f5f5f5;font-family:Arial,sans-serif}
+.wrap{max-width:560px;margin:25px auto}
+h2{font-size:21px;color:#ff6600}
+.note{color:#aaa;font-size:13px;line-height:1.5}
+.card{background:#202a34;border:1px solid #35424e;border-radius:12px;padding:18px;margin-top:18px}
+.name{font-size:19px;font-weight:bold}
+.details{color:#b9c2ca;margin-top:7px;font-size:14px}
+.points{margin:16px 0;color:#ff9a45;font-size:24px;font-weight:bold}
+button,select,input{width:100%;padding:12px;border-radius:7px;font-size:15px}
+button{border:0;background:#ff6600;color:white;font-weight:bold;cursor:pointer;margin-top:10px}
+button.secondary{background:#3b4651}
+.panel{display:none;border:1px solid #ff6600;border-radius:9px;padding:14px;margin-top:12px}
+label{display:block;margin:13px 0 6px;font-size:14px}
+select,input{background:#111820;border:1px solid #53616e;color:white}
+.check{display:flex;gap:9px;align-items:center;font-size:14px;margin-top:12px}
+.check input{width:auto}
+.hint{color:#aeb8c2;font-size:12px;line-height:1.5;margin-top:8px}
+#result{margin-top:12px;color:#7ee0a1;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h2>ROCKETA CONTROL</h2>
+<div class="note">Տեսողական նախադիտում • Միացված չէ Firebase-ին • Փորձնական տվյալներ</div>
+<div class="card">
+  <div class="name">Հակոբ Թորոսյան</div>
+  <div class="details">Առաքիչ · Մոպեդ · Ակտիվ</div>
+  <div class="points">100 / 120 միավոր</div>
+  <button id="open">ԽՐԱԽՈՒՍԵԼ</button>
+  <div class="panel" id="panel">
+    <form id="form">
+      <label for="type">Խրախուսման տեսակ</label>
+      <select id="type" required>
+        <option value="cleanMonth">Մեկ ամիս առանց խախտումների (+10)</option>
+        <option value="highPerformance">Բարձր կատարողական (+5)</option>
+        <option value="timelyObligations">Պարտավորությունների ժամանակին կատարում (+3)</option>
+      </select>
+      <div id="monthFields">
+        <label for="month">Ամիս</label>
+        <input id="month" type="month">
+        <label class="check"><input id="confirm" type="checkbox"> Հաստատում եմ՝ այս ամիս խախտումներ չեն եղել</label>
+      </div>
+      <div id="recordFields" style="display:none">
+        <label for="record">Հաշվետվության / գրանցման ID</label>
+        <input id="record" type="text" placeholder="Մուտքագրել եզակի ID">
+      </div>
+      <label for="reason">Մեկնաբանություն (ըստ ցանկության)</label>
+      <input id="reason" type="text" placeholder="Պատճառ կամ նշում">
+      <button type="submit">ՀԱՍՏԱՏԵԼ ԽՐԱԽՈՒՍՈՒՄԸ</button>
+      <button type="button" class="secondary" id="cancel">ՉԵՂԱՐԿԵԼ</button>
+    </form>
+    <div id="result"></div>
+  </div>
+</div>
+</div>
+<script>
+const panel=document.getElementById('panel');
+const type=document.getElementById('type');
+const monthFields=document.getElementById('monthFields');
+const recordFields=document.getElementById('recordFields');
+function updateFields(){
+ const clean=type.value==='cleanMonth';
+ monthFields.style.display=clean?'block':'none';
+ recordFields.style.display=clean?'none':'block';
+}
+document.getElementById('open').onclick=()=>{
+ panel.style.display=panel.style.display==='block'?'none':'block';
+};
+type.onchange=updateFields;
+document.getElementById('cancel').onclick=()=>{
+ document.getElementById('form').reset();
+ updateFields();
+ document.getElementById('result').textContent='';
+ panel.style.display='none';
+};
+document.getElementById('form').onsubmit=e=>{
+ e.preventDefault();
+ const clean=type.value==='cleanMonth';
+ if(clean && !document.getElementById('confirm').checked){
+  alert('Նախ հաստատեք, որ խախտումներ չեն եղել։');return;
+ }
+ if(clean && !document.getElementById('month').value){
+  alert('Ընտրեք ամիսը։');return;
+ }
+ if(!clean && !document.getElementById('record').value.trim()){
+  alert('Մուտքագրեք եզակի գրանցման ID։');return;
+ }
+ const labels={
+ cleanMonth:'Մեկ ամիս առանց խախտումների (+10)',
+ highPerformance:'Բարձր կատարողական (+5)',
+ timelyObligations:'Պարտավորությունների ժամանակին կատարում (+3)'
+ };
+ document.getElementById('result').textContent=
+ 'Նախադիտում․ '+labels[type.value]+' — տվյալները չեն պահպանվել։';
+};
+updateFields();
+</script>
+</body>
+</html>

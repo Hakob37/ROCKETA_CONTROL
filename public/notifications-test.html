@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROCKETA — Ծանուցումների փորձարկում</title>
+  <style>
+    body{font-family:Arial,sans-serif;background:#171717;color:#fff;padding:20px;max-width:700px;margin:auto}
+    h2{color:#ff6600}
+    .card{border:1px solid #ff6600;border-radius:10px;padding:14px;margin:12px 0}
+    button{background:#ff6600;color:#fff;border:0;border-radius:7px;padding:10px 14px;cursor:pointer}
+    button:disabled{opacity:.5}
+    .muted{color:#bbb}
+  </style>
+</head>
+<body>
+  <h2>ROCKETA CONTROL — Ծանուցումների փորձարկում</h2>
+  <p class="muted">Միացված է միայն փորձնական Firestore Emulator-ը։</p>
+  <p id="status">Միացում...</p>
+  <div id="notifications"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    firebase.initializeApp({ projectId: 'demo-rocketa-test', appId: '1:123456789:web:test' });
+    const db = firebase.firestore();
+    const emulatorHost = location.hostname.replace(/^5000-/, '8080-');
+    db.settings({ host: emulatorHost + ':443', ssl: true });
+
+    const status = document.getElementById('status');
+    const container = document.getElementById('notifications');
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])
+      );
+    }
+
+    async function loadNotifications() {
+      status.textContent = 'Բեռնում ենք փորձնական ծանուցումները...';
+      try {
+        const snapshot = await db.collection('notifications')
+          .orderBy('createdAt', 'desc').limit(50).get();
+
+        if (snapshot.empty) {
+          container.innerHTML = '<p>Փորձնական ծանուցումներ չկան։</p>';
+        } else {
+          container.innerHTML = snapshot.docs.map(doc => {
+            const item = doc.data();
+            const date = item.createdAt?.toDate
+              ? item.createdAt.toDate().toLocaleString('hy-AM')
+              : 'Ամսաթիվը հասանելի չէ';
+            return `<div class="card">
+              <strong>${escapeHtml(item.title || 'Ծանուցում')}</strong>
+              <p>${escapeHtml(item.message || '')}</p>
+              <p>Առաքիչ՝ ${escapeHtml(item.courierName || 'Նշված չէ')}</p>
+              <p>Միավորներ՝ ${escapeHtml(item.points ?? '—')}</p>
+              <p>Ամսաթիվ՝ ${escapeHtml(date)}</p>
+              <p id="status-${escapeHtml(doc.id)}">Կարգավիճակ՝ ${item.status === 'unread' ? 'Չընթերցված' : 'Ընթերցված'}</p>
+              ${item.status === 'unread' ? `<button data-id="${escapeHtml(doc.id)}">Նշել որպես ընթերցված</button>` : ''}
+            </div>`;
+          }).join('');
+
+          container.querySelectorAll('button[data-id]').forEach(button => {
+            button.addEventListener('click', async () => {
+              button.disabled = true;
+              try {
+                await db.collection('notifications').doc(button.dataset.id).update({
+                  status: 'read',
+                  readAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                document.getElementById('status-' + button.dataset.id).textContent =
+                  'Կարգավիճակ՝ Ընթերցված';
+                button.remove();
+              } catch (error) {
+                button.disabled = false;
+                alert('Սխալ՝ ' + error.message);
+              }
+            });
+          });
+        }
+        status.textContent = 'Emulator-ին միացումը հաջողվեց։';
+      } catch (error) {
+        status.textContent = 'Միացման սխալ՝ ' + error.message;
+      }
+    }
+
+    loadNotifications();
+  </script>
+</body>
+</html>
